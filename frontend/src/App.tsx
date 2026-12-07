@@ -11,6 +11,7 @@ import UserListPage from "./pages/UserListPage";
 import UserDetailsPage from "./pages/UserDetailsPage";
 import OrderManagementPage from "./pages/OrderManagementPage";
 import InvoicePage from "./pages/InvoicePage";
+import Register from "./pages/Register";
 
 export default function App() {
   return (
@@ -20,6 +21,7 @@ export default function App() {
         <Route path="/login" element={<Login />} />
         <Route path="/description" element={<SimplePage title="Description" />} />
         <Route path="/rules" element={<SimplePage title="Rules" />} />
+        <Route path="/register" element={<Register />} />
       </Route>
 
       <Route element={<UserLayout />}>

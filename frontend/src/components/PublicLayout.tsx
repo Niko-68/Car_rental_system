@@ -10,6 +10,7 @@ export default function PublicLayout() {
           label="Menu"
           items={[
             { label: "Login", to: "/login" },
+            { label: "Register", to: "/register" },
             { label: "Description", to: "/description" },
             { label: "Rules", to: "/rules" },
           ]}
