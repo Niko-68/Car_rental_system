@@ -1,4 +1,5 @@
-import { Routes, Route } from "react-router-dom";
+import { Routes, Route, useNavigate } from "react-router-dom";
+import RequireRole from "./components/RequireRole";
 import PublicLayout from "./components/PublicLayout";
 import UserLayout from "./components/UserLayout";
 import Home from "./pages/Home";
@@ -12,6 +13,13 @@ import UserDetailsPage from "./pages/UserDetailsPage";
 import OrderManagementPage from "./pages/OrderManagementPage";
 import InvoicePage from "./pages/InvoicePage";
 import Register from "./pages/Register";
+import Description from "./pages/Description";
+import Rules from "./pages/Rules";
+
+function RegisterRoute() {
+  const navigate = useNavigate();
+  return <Register onSuccess={() => navigate("/welcome")} />;
+}
 
 export default function App() {
   return (
@@ -19,21 +27,37 @@ export default function App() {
       <Route element={<PublicLayout />}>
         <Route path="/" element={<Home />} />
         <Route path="/login" element={<Login />} />
-        <Route path="/description" element={<SimplePage title="Description" />} />
-        <Route path="/rules" element={<SimplePage title="Rules" />} />
-        <Route path="/register" element={<Register />} />
+        <Route path="/description" element={<Description />} />
+        <Route path="/rules" element={<Rules />} />
+        <Route path="/register" element={<RegisterRoute />} />
       </Route>
 
       <Route element={<UserLayout />}>
-        <Route path="/welcome" element={<Welcome />} />
-        <Route path="/cars" element={<Cars />} />
-        <Route path="/my-rentals" element={<SimplePage title="My rentals" />} />
-        <Route path="/maintenance" element={<Maintenance />} />
-        <Route path="/profile" element={<SimplePage title="My profile" />} />
-        <Route path="/users" element={<UserListPage />} />
-        <Route path="/users/:id" element={<UserDetailsPage />} />
-        <Route path="/orders" element={<OrderManagementPage />} />
-        <Route path="/orders/:id/invoice" element={<InvoicePage />} />
+        {/* every signed-in user */}
+        <Route element={<RequireRole />}>
+          <Route path="/welcome" element={<Welcome />} />
+          <Route path="/cars" element={<Cars />} />
+        </Route>
+
+        {/* customer */}
+        <Route element={<RequireRole roles={["customer"]} />}>
+          <Route path="/profile" element={<SimplePage title="My profile" />} />
+          <Route path="/my-rentals" element={<SimplePage title="My rentals" />} />
+        </Route>
+
+        {/* employee + admin */}
+        <Route element={<RequireRole roles={["employee", "admin"]} />}>
+          <Route path="/listings" element={<SimplePage title="Listings" />} />
+          <Route path="/maintenance" element={<Maintenance />} />
+          <Route path="/orders" element={<OrderManagementPage />} />
+          <Route path="/orders/:id/invoice" element={<InvoicePage />} />
+        </Route>
+
+        {/* admin only */}
+        <Route element={<RequireRole roles={["admin"]} />}>
+          <Route path="/users" element={<UserListPage />} />
+          <Route path="/users/:id" element={<UserDetailsPage />} />
+        </Route>
       </Route>
     </Routes>
   );
