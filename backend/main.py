@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 import models  # noqa: F401  (registers the tables)
 from database import Base, engine
 from routers import auth, cars, listings, maintenance, people, reservations
+from services.scheduler import start_scheduler
 
 load_dotenv()
 
@@ -16,7 +17,10 @@ load_dotenv()
 async def lifespan(app: FastAPI):
     # Leaves tables already created by schema.sql untouched; only creates missing ones.
     Base.metadata.create_all(bind=engine)
+    # Daily e-mail reminder: maintenances planned in 7 days -> employees
+    reminder_task = start_scheduler()
     yield
+    reminder_task.cancel()
 
 
 app = FastAPI(title="Car Rental API", version="2.0.0", lifespan=lifespan)
