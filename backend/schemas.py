@@ -179,8 +179,15 @@ class ReturnIn(BaseModel):
 
 
 class PayIn(BaseModel):
-    method: str = "card"
+    method: str = Field(
+        default="card",
+        pattern="^(card|cash)$"
+    )
     provider: str | None = "simulated"
+    scenario: str = Field(
+        default="approved",
+        pattern="^(approved|declined)$"
+    )
 
 
 class PaymentOut(ORM):

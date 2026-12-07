@@ -1,32 +1,78 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
-import { getReservations } from "../data/reservations";
-import type { ReservationStatus } from "../data/reservations";
-import { getUsers } from "../data/users";
 
-const STATUSES: ReservationStatus[] = ["Confirmed", "Active", "Returned", "Closed", "Cancelled"];
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { ordersApi } from "../data/ordersApi";
+import type { Order } from "../data/ordersApi";
+
+const STATUSES = [
+  "pending",
+  "confirmed",
+  "picked_up",
+  "completed",
+  "cancelled",
+  "rejected",
+];
 
 export default function OrderManagementPage() {
-  // TODO : GET http://localhost:8000/reservations
-  const reservations = getReservations();
-  const users = getUsers();
+  const [orders, setOrders] = useState<Order[]>([]);
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState<ReservationStatus | "All">("All");
+  const [status, setStatus] = useState("All");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+  const [busyId, setBusyId] = useState<number | null>(null);
 
-  // Show the customer's name instead of the id
-  const customerName = (userId: number) => {
-    const u = users.find((user) => user.id === userId);
-    return u ? `${u.name} ${u.lastName}` : "Unknown customer";
-  };
+  useEffect(() => {
+    ordersApi
+      .getOrders()
+      .then(setOrders)
+      .catch((err) => setError(err.message))
+      .finally(() => setLoading(false));
+  }, []);
 
-  // Keep the orders that match the status filter and the search text (customer or car)
+  function customerName(order: Order) {
+    return `${order.customer.user.name} ${order.customer.user.last_name}`;
+  }
+
+  function carName(order: Order) {
+    const car = order.listing.car;
+    return `${car.brand} ${car.model} (${car.plate})`;
+  }
+
   const text = search.trim().toLowerCase();
-  const filteredOrders = reservations.filter(
-    (r) =>
-      (status === "All" || r.status === status) &&
-      (customerName(r.userId).toLowerCase().includes(text) ||
-        r.carLabel.toLowerCase().includes(text))
+
+  const filteredOrders = orders.filter(
+    (order) =>
+      (status === "All" || order.status === status) &&
+      (customerName(order).toLowerCase().includes(text) ||
+        carName(order).toLowerCase().includes(text))
   );
+
+  async function handleApprove(id: number) {
+    setError("");
+    setSuccess("");
+    setBusyId(id);
+
+    try {
+      const updated = await ordersApi.approveOrder(id);
+
+      setOrders((previous) =>
+        previous.map((order) =>
+          order.id === id ? updated : order
+        )
+      );
+
+      setSuccess(`Order #${id} confirmed successfully.`);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Could not confirm order."
+      );
+    } finally {
+      setBusyId(null);
+    }
+  }
 
   return (
     <>
@@ -42,57 +88,139 @@ export default function OrderManagementPage() {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
+
         <select
           className="select"
           value={status}
-          onChange={(e) => setStatus(e.target.value as ReservationStatus | "All")}
+          onChange={(e) => setStatus(e.target.value)}
         >
           <option value="All">All statuses</option>
+
           {STATUSES.map((s) => (
-            <option key={s} value={s}>{s}</option>
+            <option key={s} value={s}>
+              {s}
+            </option>
           ))}
         </select>
       </div>
 
-      <table className="table">
-        <thead>
-          <tr>
-            <th>#</th>
-            <th>Customer</th>
-            <th>Car</th>
-            <th>Dates</th>
-            <th>Total</th>
-            <th>Status</th>
-            <th>Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {filteredOrders.map((r) => (
-            <tr key={r.id}>
-              <td>{r.id}</td>
-              <td>{customerName(r.userId)}</td>
-              <td>{r.carLabel}</td>
-              <td className="nowrap">{r.start}<br />{r.end}</td>
-              <td className="nowrap">{r.totalPrice} €</td>
-              <td>
-                <span className={r.status === "Closed" || r.status === "Cancelled" ? "badge ok" : "badge warn"}>
-                  {r.status}
-                </span>
-              </td>
-              <td>
-                <div className="row-actions">
-                  {/* Only returned orders can be invoiced */}
-                  {r.status === "Returned" && (
-                    <Link to={`/orders/${r.id}/invoice`} className="btn small primary">Invoice</Link>
-                  )}
-                </div>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      {loading && <p>Loading orders...</p>}
 
-      {filteredOrders.length === 0 && <p className="empty">No orders match these filters.</p>}
+      {error && (
+        <p style={{ color: "#ff7777" }}>
+          {error}
+        </p>
+      )}
+
+      {success && (
+        <p style={{ color: "#6ee7b7" }}>
+          {success}
+        </p>
+      )}
+
+      {!loading && (
+        <table className="table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Customer</th>
+              <th>Car</th>
+              <th>Dates</th>
+              <th>Total</th>
+              <th>Status</th>
+              <th>Payment</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            {filteredOrders.map((order) => {
+              const paid = order.payments.some(
+                (payment) => payment.status === "paid"
+              );
+
+              return (
+                <tr key={order.id}>
+                  <td>{order.id}</td>
+
+                  <td>{customerName(order)}</td>
+
+                  <td>{carName(order)}</td>
+
+                  <td className="nowrap">
+                    {order.start_date}
+                    <br />
+                    {order.end_date}
+                  </td>
+
+                  <td className="nowrap">
+                    {Number(order.total_price).toFixed(2)} €
+                  </td>
+
+                  <td>
+                    <span
+                      className={
+                        order.status === "confirmed" ||
+                          order.status === "completed"
+                          ? "badge ok"
+                          : "badge warn"
+                      }
+                    >
+                      {order.status}
+                    </span>
+                  </td>
+
+                  <td>
+                    <span className={paid ? "badge ok" : "badge warn"}>
+                      {paid ? "Paid" : "Unpaid"}
+                    </span>
+                  </td>
+
+                  <td>
+                    <div className="row-actions">
+                      {order.status === "pending" && (
+                        <button
+                          className="btn small primary"
+                          disabled={busyId !== null}
+                          onClick={() => handleApprove(order.id)}
+                        >
+                          {busyId === order.id
+                            ? "Confirming..."
+                            : "Approve"}
+                        </button>
+                      )}
+
+                      {order.status === "confirmed" && !paid && (
+                        <Link
+                          to={`/orders/${order.id}/payment`}
+                          className="btn small primary"
+                        >
+                          Pay
+                        </Link>
+                      )}
+
+                      {paid && (
+                        <Link
+                          to={`/orders/${order.id}/invoice`}
+                          className="btn small"
+                        >
+                          Invoice
+                        </Link>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
+
+      {!loading && filteredOrders.length === 0 && !error && (
+        <p className="empty">
+          No orders match these filters.
+        </p>
+      )}
     </>
   );
 }
