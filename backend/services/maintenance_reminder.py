@@ -77,8 +77,9 @@ def send_maintenance_reminders(db: Session, today: dt.date | None = None) -> int
                 Notification.subject == subject).first()
             if already:
                 continue
-            db.add(Notification(employee_id=emp.user_id, maintenance_id=m.id,
-                                subject=subject, message=message))
+            notif = Notification(employee_id=emp.user_id, maintenance_id=m.id,
+                                 subject=subject, message=message)
+            db.add(notif)
             db.commit()
             body = (f"Hello {emp.user.name},\n\n"
                     f"Reminder: a maintenance is planned in {days} days.\n\n"
@@ -88,5 +89,9 @@ def send_maintenance_reminders(db: Session, today: dt.date | None = None) -> int
                     f"Car Rental")
             if send_email(emp.user.email, subject, body):
                 sent += 1
+            else:
+                # e-mail failed: forget the notification so the next run tries again
+                db.delete(notif)
+                db.commit()
     log.info("Maintenance reminders: %d e-mail(s) sent for %s", sent, target)
     return sent
