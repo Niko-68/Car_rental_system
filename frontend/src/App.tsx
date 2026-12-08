@@ -15,6 +15,11 @@ import InvoicePage from "./pages/InvoicePage";
 import Register from "./pages/Register";
 import Description from "./pages/Description";
 import Rules from "./pages/Rules";
+import MyRentalsPage from "./pages/MyRentalsPage";
+import OrdersForm from "./pages/OrdersForm";
+import OrderDetailsPage from "./pages/OrderDetailsPage";
+import OrderEditForm from "./pages/OrderEditForm";
+import PaymentPage from "./pages/PaymentPage";
 
 function RegisterRoute() {
   const navigate = useNavigate();
@@ -42,7 +47,10 @@ export default function App() {
         {/* customer */}
         <Route element={<RequireRole roles={["customer"]} />}>
           <Route path="/profile" element={<SimplePage title="My profile" />} />
-          <Route path="/my-rentals" element={<SimplePage title="My rentals" />} />
+          <Route path="/my-rentals" element={<MyRentalsPage />} />
+          <Route path="/my-rentals/new" element={<OrdersForm />} />
+          <Route path="/my-rentals/:id" element={<OrderDetailsPage />} />
+          <Route path="/my-rentals/:id/edit" element={<OrderEditForm />} />
         </Route>
 
         {/* employee + admin */}
@@ -50,6 +58,7 @@ export default function App() {
           <Route path="/listings" element={<SimplePage title="Listings" />} />
           <Route path="/maintenance" element={<Maintenance />} />
           <Route path="/orders" element={<OrderManagementPage />} />
+          <Route path="/orders/:id/payment" element={<PaymentPage />} />
           <Route path="/orders/:id/invoice" element={<InvoicePage />} />
         </Route>
 
