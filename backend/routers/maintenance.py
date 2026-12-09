@@ -69,6 +69,23 @@ def delete_maintenance(mid: int, db: Session = Depends(get_db), _: User = Depend
     db.commit()
 
 
+@router.post("/maintenances/send-reminder")
+def send_reminder_to_me(db: Session = Depends(get_db), user: User = Depends(require_employee)):
+    """Sends the table of maintenances planned in the next 7 days to the connected employee only
+    (button on the Maintenance page). Sent even if the daily e-mail already went out today."""
+    from services.maintenance_reminder import _reminder_days, send_maintenance_reminders, upcoming_maintenances
+
+    days = _reminder_days()
+    rows = upcoming_maintenances(db, dt.date.today(), days)
+    if not rows:
+        return {"sent": 0, "count": 0, "email": user.email,
+                "detail": f"No maintenance planned in the next {days} days: nothing to send."}
+    if send_maintenance_reminders(db, only_email=user.email, force=True) == 0:
+        raise HTTPException(502, "The e-mail could not be sent. Check the SMTP settings in the .env file.")
+    return {"sent": 1, "count": len(rows), "email": user.email,
+            "detail": f"E-mail sent to {user.email} ({len(rows)} maintenance{'s' if len(rows) > 1 else ''})."}
+
+
 @router.patch("/maintenances/{mid}/done", response_model=MaintenanceOut)
 def mark_done(mid: int, db: Session = Depends(get_db), _: User = Depends(require_employee)):
     """in_progress -> done. The car becomes 'available' again (unless another maintenance is still open)."""

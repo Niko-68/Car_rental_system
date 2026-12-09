@@ -26,6 +26,8 @@ export default function Maintenance() {
   const [formOpen, setFormOpen] = useState(false);
   const [formError, setFormError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [info, setInfo] = useState("");
 
   const load = useCallback(async () => {
     try {
@@ -69,6 +71,20 @@ export default function Maintenance() {
     }
   };
 
+  const handleSendReminder = async () => {
+    setSending(true);
+    setInfo("");
+    setPageError("");
+    try {
+      const res = await api<{ detail: string }>("/maintenances/send-reminder", { method: "POST" });
+      setInfo(res.detail);
+    } catch (e) {
+      setPageError(e instanceof Error ? e.message : "Could not send the e-mail.");
+    } finally {
+      setSending(false);
+    }
+  };
+
   const handleDone = async (m: MaintenanceRow) => {
     try {
       await api(`/maintenances/${m.id}/done`, { method: "PATCH" });
@@ -92,9 +108,15 @@ export default function Maintenance() {
     <>
       <div className="page-header">
         <h1>Maintenance</h1>
-        <button className="btn primary" onClick={() => setFormOpen(true)}>+ Add maintenance</button>
+        <div className="row-actions">
+          <button className="btn" onClick={handleSendReminder} disabled={sending}>
+            {sending ? "Sending…" : "✉ Send reminder to me"}
+          </button>
+          <button className="btn primary" onClick={() => setFormOpen(true)}>+ Add maintenance</button>
+        </div>
       </div>
 
+      {info && <p className="success">{info}</p>}
       {pageError && <p className="form-error">{pageError}</p>}
 
       <table className="table">
