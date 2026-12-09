@@ -204,8 +204,16 @@ class Maintenance(Base):
     maintenance_date: Mapped[dt.date] = mapped_column(Date)
     next_maintenance: Mapped[dt.date | None] = mapped_column(Date)
     maintenance_type: Mapped[str] = mapped_column(String(50))  # routine|inspection|repair
+    status: Mapped[str] = mapped_column(String(30), default="planned", server_default="planned")  # planned|done
 
     car: Mapped[Car] = relationship(back_populates="maintenances")
+
+    @property
+    def phase(self) -> str:
+        """planned (future) -> in_progress (from the maintenance day) -> done (button)."""
+        if self.status == "done":
+            return "done"
+        return "planned" if self.maintenance_date > dt.date.today() else "in_progress"
 
 
 class Notification(Base):

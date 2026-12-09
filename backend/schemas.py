@@ -179,15 +179,8 @@ class ReturnIn(BaseModel):
 
 
 class PayIn(BaseModel):
-    method: str = Field(
-        default="card",
-        pattern="^(card|cash)$"
-    )
+    method: str = "card"
     provider: str | None = "simulated"
-    scenario: str = Field(
-        default="approved",
-        pattern="^(approved|declined)$"
-    )
 
 
 class PaymentOut(ORM):
@@ -257,6 +250,8 @@ class MaintenanceOut(ORM):
     maintenance_date: dt.date
     next_maintenance: dt.date | None
     maintenance_type: str
+    status: str
+    phase: str  # planned | in_progress | done
     car: CarOut
 
 

@@ -95,3 +95,19 @@ def send_maintenance_reminders(db: Session, today: dt.date | None = None) -> int
                 db.commit()
     log.info("Maintenance reminders: %d e-mail(s) sent for %s", sent, target)
     return sent
+
+
+def activate_due_maintenances(db: Session, today: dt.date | None = None) -> int:
+    """Maintenances whose day has come (and that are not done) are 'in progress':
+    the car is taken out of the available fleet. A car that is currently rented is left
+    alone and will be picked up by a later run once it is returned."""
+    today = today or dt.date.today()
+    rows = (db.query(Maintenance).options(joinedload(Maintenance.car))
+            .filter(Maintenance.status != "done", Maintenance.maintenance_date <= today).all())
+    changed = 0
+    for m in rows:
+        if m.car.status == "available":
+            m.car.status = "maintenance"
+            changed += 1
+    db.commit()
+    return changed

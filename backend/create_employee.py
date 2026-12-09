@@ -1,20 +1,14 @@
-"""Passe un compte existant en employé (ou admin). Usage :  python promote_employee.py"""
-from database import SessionLocal
-from models import Admin, Employee, User
+"""Ajoute la colonne 'status' a la table maintenances (a lancer une seule fois).
+Usage (venv active, dans le dossier backend) :  python add_status_column.py
+Sans danger si vous le relancez : il ne fait rien si la colonne existe deja."""
+from sqlalchemy import inspect, text
 
-EMAIL = "manoncolard781@gmail.com"
-MAKE_ADMIN = False   # True pour en faire un admin
+from database import engine
 
-db = SessionLocal()
-user = db.query(User).filter(User.email == EMAIL).first()
-if not user:
-    print("Aucun compte avec cet e-mail :", EMAIL)
+colonnes = [c["name"] for c in inspect(engine).get_columns("maintenances")]
+if "status" in colonnes:
+    print("OK : la colonne 'status' existe deja, rien a faire.")
 else:
-    if user.employee is None:
-        user.employee = Employee()
-    if MAKE_ADMIN and user.employee.admin is None:
-        user.employee.admin = Admin()
-    db.commit()
-    db.refresh(user)
-    print("OK :", user.email, "- rôle :", user.role)
-db.close()
+    with engine.begin() as conn:
+        conn.execute(text("ALTER TABLE maintenances ADD COLUMN status VARCHAR(30) NOT NULL DEFAULT 'planned'"))
+    print("OK : colonne 'status' ajoutee a la table maintenances.")

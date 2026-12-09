@@ -61,16 +61,17 @@ export default function MaintenanceForm({ cars, error, saving, onSubmit, onCance
 
         <label>
           Date
-          <input type="date" value={values.maintenance_date} onChange={(e) => set("maintenance_date", e.target.value)} required />
+          <input type="date" min={new Date().toISOString().slice(0, 10)} value={values.maintenance_date} onChange={(e) => set("maintenance_date", e.target.value)} required />
         </label>
 
         <label>
           Next maintenance (optional)
-          <input type="date" value={values.next_maintenance} onChange={(e) => set("next_maintenance", e.target.value)} />
+          <input type="date" min={values.maintenance_date} value={values.next_maintenance} onChange={(e) => set("next_maintenance", e.target.value)} />
         </label>
 
         <p style={{ margin: 0, fontSize: "0.85rem" }}>
-          Employees receive an e-mail reminder 7 days before the maintenance date.
+          The maintenance becomes "In progress" on its date; you then mark it as done.
+          Employees receive an e-mail reminder 7 days before.
         </p>
 
         {error && <p className="form-error">{error}</p>}

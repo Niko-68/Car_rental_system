@@ -492,6 +492,9 @@ p.empty { text-align: center; color: var(--text-soft); padding: 28px; }
 .badge.ok { background: var(--ok-bg); color: var(--ok-fg); }
 .badge.warn { background: var(--warn-bg); color: var(--warn-fg); }
 .badge.warn::before { animation: pulse 1.8s ease-in-out infinite; }
+.badge { background: color-mix(in srgb, var(--text-soft) 16%, transparent); color: var(--text-soft); }
+.badge.progress { background: var(--warn-bg); color: var(--warn-fg); }
+.badge.progress::before { animation: pulse 1.8s ease-in-out infinite; }
 
 /* ---------- 9. Détails, succès, modal ---------- */
 .details {

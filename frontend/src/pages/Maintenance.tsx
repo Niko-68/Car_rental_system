@@ -10,10 +10,13 @@ type MaintenanceRow = {
   maintenance_date: string;
   next_maintenance: string | null;
   maintenance_type: string;
+  phase: "planned" | "in_progress" | "done"; // planned = future, in_progress = from the day, done = button
   car: CarOption;
 };
 
-const today = () => new Date().toISOString().slice(0, 10);
+const PHASE_LABEL = { planned: "Planned", in_progress: "In progress", done: "Done" } as const;
+const PHASE_CLASS = { planned: "badge", in_progress: "badge progress", done: "badge ok" } as const;
+
 const typeLabel = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 export default function Maintenance() {
@@ -67,6 +70,15 @@ export default function Maintenance() {
     }
   };
 
+  const handleDone = async (m: MaintenanceRow) => {
+    try {
+      await api(`/maintenances/${m.id}/done`, { method: "PATCH" });
+      await load();
+    } catch (e) {
+      setPageError(e instanceof Error ? e.message : "Could not update the maintenance.");
+    }
+  };
+
   const handleDelete = async (m: MaintenanceRow) => {
     if (!window.confirm(`Delete this ${m.maintenance_type} maintenance for ${m.car.brand} ${m.car.model}?`)) return;
     try {
@@ -112,12 +124,13 @@ export default function Maintenance() {
               <td className="nowrap">{m.maintenance_date}</td>
               <td className="nowrap">{m.next_maintenance ?? "—"}</td>
               <td>
-                <span className={m.maintenance_date > today() ? "badge warn" : "badge ok"}>
-                  {m.maintenance_date > today() ? "Planned" : "Done"}
-                </span>
+                <span className={PHASE_CLASS[m.phase]}>{PHASE_LABEL[m.phase]}</span>
               </td>
               <td>
                 <div className="row-actions">
+                  {m.phase === "in_progress" && (
+                    <button className="btn small primary" onClick={() => handleDone(m)}>Mark as done</button>
+                  )}
                   <button className="btn small danger" onClick={() => handleDelete(m)}>Delete</button>
                 </div>
               </td>
