@@ -8,7 +8,6 @@ type MaintenanceRow = {
   id: number;
   car_id: number;
   maintenance_date: string;
-  next_maintenance: string | null;
   maintenance_type: string;
   phase: "planned" | "in_progress" | "done"; // planned = future, in_progress = from the day, done = button
   car: CarOption;
@@ -59,7 +58,7 @@ export default function Maintenance() {
     try {
       await api("/maintenances", {
         method: "POST",
-        body: JSON.stringify({ ...values, next_maintenance: values.next_maintenance || null }),
+        body: JSON.stringify(values),
       });
       closeForm();
       await load(); // the list now comes from the database
@@ -105,7 +104,6 @@ export default function Maintenance() {
             <th>Car</th>
             <th>Type</th>
             <th>Date</th>
-            <th>Next</th>
             <th>Status</th>
             <th>Actions</th>
           </tr>
@@ -113,7 +111,7 @@ export default function Maintenance() {
         <tbody>
           {!loading && rows.length === 0 && (
             <tr>
-              <td colSpan={7} className="empty">No maintenance yet.</td>
+              <td colSpan={6} className="empty">No maintenance yet.</td>
             </tr>
           )}
           {rows.map((m) => (
@@ -122,7 +120,6 @@ export default function Maintenance() {
               <td>{m.car.brand} {m.car.model} ({m.car.plate})</td>
               <td>{typeLabel(m.maintenance_type)}</td>
               <td className="nowrap">{m.maintenance_date}</td>
-              <td className="nowrap">{m.next_maintenance ?? "—"}</td>
               <td>
                 <span className={PHASE_CLASS[m.phase]}>{PHASE_LABEL[m.phase]}</span>
               </td>

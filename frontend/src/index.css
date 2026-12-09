@@ -217,7 +217,8 @@ a { color: var(--brand-ink); }
   max-width: 1080px;
   margin: 0 auto;
   padding: clamp(24px, 5vw, 56px) clamp(16px, 4vw, 32px) 80px;
-  animation: fade-up 0.7s var(--ease) both;
+  /* "backwards" (not "both"): after the animation .main no longer traps modals under the sticky header */
+  animation: fade-up 0.7s var(--ease) backwards;
 }
 
 .page-header {
@@ -531,8 +532,9 @@ p.empty { text-align: center; color: var(--text-soft); padding: 28px; }
   inset: 0;
   z-index: 100;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
+  overflow-y: auto;
   padding: 16px;
   background: rgba(8, 10, 24, 0.55);
   backdrop-filter: blur(6px);
@@ -542,9 +544,7 @@ p.empty { text-align: center; color: var(--text-soft); padding: 28px; }
 .card.modal {
   width: 100%;
   max-width: 480px;
-  max-height: 90vh;
-  margin: 0;
-  overflow-y: auto;
+  margin: auto; /* centered when it fits, scrollable from its top when it is taller than the screen */
   background: var(--surface);
   box-shadow: var(--shadow-lg);
   animation: pop-in 0.4s var(--ease) both;
