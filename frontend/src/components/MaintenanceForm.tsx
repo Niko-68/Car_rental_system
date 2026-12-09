@@ -1,41 +1,32 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 
-export type MaintenanceStatus = "Planned" | "In progress" | "Done";
+export type CarOption = { id: number; brand: string; model: string; plate: string };
 
-export type MaintenanceRecord = {
-  id: number;
-  carLabel: string; // ex: "Renault Clio (AB-123-CD)"
-  type: string;
-  date: string; // YYYY-MM-DD
-  cost: number;
-  status: MaintenanceStatus;
-  notes: string;
+export type MaintenanceType = "routine" | "inspection" | "repair";
+
+export type MaintenanceFormValues = {
+  car_id: number;
+  maintenance_type: MaintenanceType;
+  maintenance_date: string; // YYYY-MM-DD
+  next_maintenance: string; // YYYY-MM-DD or "" (optional)
 };
 
-export type MaintenanceFormValues = Omit<MaintenanceRecord, "id">;
-
 type Props = {
-  cars: string[];
-  initialValues?: MaintenanceFormValues; // présent => mode modification
+  cars: CarOption[];
+  error?: string;
+  saving?: boolean;
   onSubmit: (values: MaintenanceFormValues) => void;
   onCancel: () => void;
 };
 
-const emptyValues = (cars: string[]): MaintenanceFormValues => ({
-  carLabel: cars[0] ?? "",
-  type: "",
-  date: new Date().toISOString().slice(0, 10),
-  cost: 0,
-  status: "Planned",
-  notes: "",
-});
-
-export default function MaintenanceForm({ cars, initialValues, onSubmit, onCancel }: Props) {
-  const isEdit = Boolean(initialValues);
-  const [values, setValues] = useState<MaintenanceFormValues>(
-    initialValues ?? emptyValues(cars)
-  );
+export default function MaintenanceForm({ cars, error, saving, onSubmit, onCancel }: Props) {
+  const [values, setValues] = useState<MaintenanceFormValues>({
+    car_id: cars[0]?.id ?? 0,
+    maintenance_type: "routine",
+    maintenance_date: new Date().toISOString().slice(0, 10),
+    next_maintenance: "",
+  });
 
   const set = <K extends keyof MaintenanceFormValues>(key: K, value: MaintenanceFormValues[K]) =>
     setValues((v) => ({ ...v, [key]: value }));
@@ -47,79 +38,48 @@ export default function MaintenanceForm({ cars, initialValues, onSubmit, onCance
 
   return (
     <div className="modal-backdrop" onClick={onCancel}>
-      <form
-        className="card modal"
-        onSubmit={handleSubmit}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <h2>{isEdit ? "Edit maintenance" : "Add maintenance"}</h2>
+      <form className="card modal" onSubmit={handleSubmit} onClick={(e) => e.stopPropagation()}>
+        <h2>Add maintenance</h2>
 
         <label>
           Car
-          <select value={values.carLabel} onChange={(e) => set("carLabel", e.target.value)} required>
+          <select value={values.car_id} onChange={(e) => set("car_id", Number(e.target.value))} required>
             {cars.map((c) => (
-              <option key={c} value={c}>{c}</option>
+              <option key={c.id} value={c.id}>{c.brand} {c.model} ({c.plate})</option>
             ))}
           </select>
         </label>
 
         <label>
           Type
-          <input
-            type="text"
-            placeholder="Oil change, brakes, tyres..."
-            value={values.type}
-            onChange={(e) => set("type", e.target.value)}
-            required
-          />
-        </label>
-
-        <label>
-          Date
-          <input
-            type="date"
-            value={values.date}
-            onChange={(e) => set("date", e.target.value)}
-            required
-          />
-        </label>
-
-        <label>
-          Cost (€)
-          <input
-            type="number"
-            min={0}
-            step="0.01"
-            value={values.cost}
-            onChange={(e) => set("cost", Number(e.target.value))}
-            required
-          />
-        </label>
-
-        <label>
-          Status
-          <select
-            value={values.status}
-            onChange={(e) => set("status", e.target.value as MaintenanceStatus)}
-          >
-            <option value="Planned">Planned</option>
-            <option value="In progress">In progress</option>
-            <option value="Done">Done</option>
+          <select value={values.maintenance_type} onChange={(e) => set("maintenance_type", e.target.value as MaintenanceType)}>
+            <option value="routine">Routine</option>
+            <option value="inspection">Inspection</option>
+            <option value="repair">Repair</option>
           </select>
         </label>
 
         <label>
-          Notes
-          <textarea
-            rows={3}
-            value={values.notes}
-            onChange={(e) => set("notes", e.target.value)}
-          />
+          Date
+          <input type="date" value={values.maintenance_date} onChange={(e) => set("maintenance_date", e.target.value)} required />
         </label>
+
+        <label>
+          Next maintenance (optional)
+          <input type="date" value={values.next_maintenance} onChange={(e) => set("next_maintenance", e.target.value)} />
+        </label>
+
+        <p style={{ margin: 0, fontSize: "0.85rem" }}>
+          Employees receive an e-mail reminder 7 days before the maintenance date.
+        </p>
+
+        {error && <p className="form-error">{error}</p>}
 
         <div className="form-actions">
           <button type="button" className="btn" onClick={onCancel}>Cancel</button>
-          <button type="submit" className="btn primary">{isEdit ? "Save" : "Add"}</button>
+          <button type="submit" className="btn primary" disabled={saving || cars.length === 0}>
+            {saving ? "Saving…" : "Add"}
+          </button>
         </div>
       </form>
     </div>
