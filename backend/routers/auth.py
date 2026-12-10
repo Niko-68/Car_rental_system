@@ -1,10 +1,13 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.orm import Session
 
 from database import get_db
 from models import Address, Customer, User
-from schemas import LoginIn, RegisterIn, TokenOut, UserOut, UserUpdate
-from security import create_token, get_current_user, hash_password, verify_password
+from schemas import LoginIn, RefreshIn, RegisterIn, TokenOut, UserOut, UserUpdate
+from security import (
+    create_token, get_current_user, hash_password, issue_refresh_token, revoke_all_refresh_tokens,
+    revoke_refresh_token, rotate_refresh_token, verify_password,
+)
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
 
@@ -20,9 +23,11 @@ def register(data: RegisterIn, db: Session = Depends(get_db)):
     if data.address:
         user.address = Address(**data.address.model_dump())
     db.add(user)
+    db.flush()
+    refresh = issue_refresh_token(db, user)
     db.commit()
     db.refresh(user)
-    return TokenOut(access_token=create_token(user), user=user)
+    return TokenOut(access_token=create_token(user), refresh_token=refresh, user=user)
 
 
 @router.post("/login", response_model=TokenOut)
@@ -30,7 +35,35 @@ def login(data: LoginIn, db: Session = Depends(get_db)):
     user = db.query(User).filter(User.email == data.email).first()
     if not user or not verify_password(data.password, user.password):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid email or password")
-    return TokenOut(access_token=create_token(user), user=user)
+    if not user.is_active:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "This account has been deactivated.")
+    refresh = issue_refresh_token(db, user)
+    db.commit()
+    return TokenOut(access_token=create_token(user), refresh_token=refresh, user=user)
+
+
+@router.post("/refresh", response_model=TokenOut)
+def refresh(data: RefreshIn, db: Session = Depends(get_db)):
+    """Exchange a valid refresh token for a new access token AND a new refresh token (rotation).
+    The old refresh token can no longer be used."""
+    user, new_refresh = rotate_refresh_token(db, data.refresh_token)
+    return TokenOut(access_token=create_token(user), refresh_token=new_refresh, user=user)
+
+
+@router.post("/logout", status_code=204)
+def logout(data: RefreshIn, db: Session = Depends(get_db)):
+    """Revoke the given refresh token. Always answers 204 (no information about the token leaks)."""
+    revoke_refresh_token(db, data.refresh_token)
+    db.commit()
+    return Response(status_code=204)
+
+
+@router.post("/logout-all", status_code=204)
+def logout_all(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Revoke every refresh token of the current user (sign out everywhere)."""
+    revoke_all_refresh_tokens(db, user.id)
+    db.commit()
+    return Response(status_code=204)
 
 
 @router.get("/me", response_model=UserOut)

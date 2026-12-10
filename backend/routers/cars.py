@@ -12,9 +12,12 @@ router = APIRouter(prefix="/cars", tags=["Cars"])
 
 @router.get("", response_model=list[CarOut])
 def list_cars(status: str | None = None, brand: str | None = None,
-              db: Session = Depends(get_db), _: User = Depends(require_employee)):
+              db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Customers only see available cars. Employees/admins see every car (any status)."""
     q = db.query(Car)
-    if status:
+    if user.role == "customer":
+        q = q.filter(Car.status == "available")
+    elif status:
         q = q.filter(Car.status == status)
     if brand:
         q = q.filter(Car.brand == brand)
