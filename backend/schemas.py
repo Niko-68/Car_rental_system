@@ -51,7 +51,6 @@ class UserOut(ORM):
     last_name: str
     email: EmailStr
     role: str
-    is_active: bool = True
     address: AddressOut | None = None
 
 
@@ -70,13 +69,8 @@ class UserUpdate(BaseModel):
 
 class TokenOut(BaseModel):
     access_token: str
-    refresh_token: str
     token_type: str = "bearer"
     user: UserOut
-
-
-class RefreshIn(BaseModel):
-    refresh_token: str
 
 
 class CustomerOut(ORM):
@@ -256,6 +250,8 @@ class MaintenanceOut(ORM):
     maintenance_date: dt.date
     next_maintenance: dt.date | None
     maintenance_type: str
+    status: str
+    phase: str  # planned | in_progress | done
     car: CarOut
 
 

@@ -2,17 +2,12 @@
 import datetime as dt
 
 from sqlalchemy import (
-    CHAR, Boolean, CheckConstraint, Date, DateTime, ForeignKey, Index, Integer, Numeric,
-    SmallInteger, String, Text, Time, UniqueConstraint, text,
+    Boolean, CheckConstraint, Date, DateTime, ForeignKey, Integer, Numeric, SmallInteger,
+    String, Text, Time, UniqueConstraint,
 )
-from sqlalchemy.dialects import mysql
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from database import Base
-
-# schema.sql uses INT UNSIGNED for ids. A foreign key must have exactly the same type as the
-# column it references, so tables created from Python (RefreshToken) must use it as well.
-UInt = Integer().with_variant(mysql.INTEGER(unsigned=True), "mysql")
 
 
 def _now() -> dt.datetime:
@@ -27,7 +22,6 @@ class User(Base):
     last_name: Mapped[str] = mapped_column(String(100))
     email: Mapped[str] = mapped_column(String(255), unique=True)
     password: Mapped[str] = mapped_column(String(255))  # bcrypt hash
-    is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("1"))
 
     address: Mapped["Address | None"] = relationship(
         back_populates="user", uselist=False, cascade="all, delete-orphan")
@@ -35,7 +29,6 @@ class User(Base):
         back_populates="user", uselist=False, cascade="all, delete-orphan")
     employee: Mapped["Employee | None"] = relationship(
         back_populates="user", uselist=False, cascade="all, delete-orphan")
-    refresh_tokens: Mapped[list["RefreshToken"]] = relationship(cascade="all, delete-orphan")
 
     @property
     def role(self) -> str:
@@ -211,8 +204,16 @@ class Maintenance(Base):
     maintenance_date: Mapped[dt.date] = mapped_column(Date)
     next_maintenance: Mapped[dt.date | None] = mapped_column(Date)
     maintenance_type: Mapped[str] = mapped_column(String(50))  # routine|inspection|repair
+    status: Mapped[str] = mapped_column(String(30), default="planned", server_default="planned")  # planned|done
 
     car: Mapped[Car] = relationship(back_populates="maintenances")
+
+    @property
+    def phase(self) -> str:
+        """planned (future) -> in_progress (from the maintenance day) -> done (button)."""
+        if self.status == "done":
+            return "done"
+        return "planned" if self.maintenance_date > dt.date.today() else "in_progress"
 
 
 class Notification(Base):
@@ -225,20 +226,3 @@ class Notification(Base):
     message: Mapped[str | None] = mapped_column(Text)
     date: Mapped[dt.datetime] = mapped_column(DateTime, default=_now)
     status: Mapped[str] = mapped_column(String(30), default="unread")  # unread|read
-
-
-class RefreshToken(Base):
-    """Long-lived, single-use token used to get a new access token. Only its SHA-256 hash is stored."""
-    __tablename__ = "refresh_tokens"
-    __table_args__ = (
-        UniqueConstraint("token_hash", name="uq_refresh_tokens_hash"),
-        Index("idx_refresh_tokens_user", "user_id"),
-    )
-
-    id: Mapped[int] = mapped_column(UInt, primary_key=True, autoincrement=True)
-    user_id: Mapped[int] = mapped_column(UInt, ForeignKey("users.id", ondelete="CASCADE"))
-    token_hash: Mapped[str] = mapped_column(CHAR(64))
-    expires_at: Mapped[dt.datetime] = mapped_column(DateTime)
-    created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=_now)
-    revoked_at: Mapped[dt.datetime | None] = mapped_column(DateTime)  # set on rotation / logout / revocation
-    rotated_at: Mapped[dt.datetime | None] = mapped_column(DateTime)  # set ONLY when replaced by a new token

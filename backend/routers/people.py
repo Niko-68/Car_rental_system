@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from database import get_db
 from models import Address, Admin, Customer, Employee, Reservation, User
 from schemas import CustomerOut, EmployeeCreate, ReservationOut, UserOut
-from security import hash_password, require_admin, require_employee, revoke_all_refresh_tokens
+from security import hash_password, require_admin, require_employee
 from routers.reservations import _q as reservation_query
 
 router = APIRouter(tags=["Users"])
@@ -35,37 +35,6 @@ def get_customer(customer_id: int, db: Session = Depends(get_db), _: User = Depe
 def customer_history(customer_id: int, db: Session = Depends(get_db), _: User = Depends(require_employee)):
     return (reservation_query(db).filter(Reservation.customer_id == customer_id)
             .order_by(Reservation.created_at.desc()).all())
-
-
-# ---------- Accounts (admin) ----------
-@router.get("/users", response_model=list[UserOut])
-def list_users(role: str | None = None, search: str | None = None, db: Session = Depends(get_db),
-               _: User = Depends(require_admin)):
-    """All accounts (customers, employees, admins). role = customer | employee | admin."""
-    if role not in (None, "customer", "employee", "admin"):
-        raise HTTPException(422, "role must be customer, employee or admin")
-    q = db.query(User)
-    if search:
-        like = f"%{search}%"
-        q = q.filter(or_(User.name.like(like), User.last_name.like(like), User.email.like(like)))
-    users = q.order_by(User.id).all()
-    return [u for u in users if role is None or u.role == role]
-
-
-@router.patch("/users/{user_id}/active", response_model=UserOut)
-def set_active(user_id: int, is_active: bool, db: Session = Depends(get_db), me: User = Depends(require_admin)):
-    """Activate / deactivate any account. A deactivated user can no longer log in."""
-    u = db.get(User, user_id)
-    if not u:
-        raise HTTPException(404, "User not found")
-    if u.id == me.id and not is_active:
-        raise HTTPException(400, "You cannot deactivate your own account")
-    u.is_active = is_active
-    if not is_active:
-        revoke_all_refresh_tokens(db, u.id)  # end every session of this user
-    db.commit()
-    db.refresh(u)
-    return u
 
 
 # ---------- Employees / Admins ----------
