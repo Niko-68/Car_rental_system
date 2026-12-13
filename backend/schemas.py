@@ -181,6 +181,8 @@ class ReturnIn(BaseModel):
 class PayIn(BaseModel):
     method: str = "card"
     provider: str | None = "simulated"
+    # demo payment: "approved" or "declined" (sent by the PaymentPage, used by pay())
+    scenario: str = Field(default="approved", pattern="^(approved|declined)$")
 
 
 class PaymentOut(ORM):

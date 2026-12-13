@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 import models  # noqa: F401  (registers the tables)
 from database import Base, engine
 from routers import auth, cars, listings, maintenance, people, reservations
+from routers import invoices, users  # Nicolas: User management + Generate PDF invoice
 from services.scheduler import start_scheduler
 
 load_dotenv()
@@ -34,7 +35,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-for r in (auth, people, cars, listings, reservations, maintenance):
+for r in (auth, people, cars, listings, reservations, maintenance, users, invoices):
     app.include_router(r.router)
 
 
