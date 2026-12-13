@@ -2,7 +2,7 @@ import { Routes, Route, useNavigate } from "react-router-dom";
 import RequireRole from "./components/RequireRole";
 import PublicLayout from "./components/PublicLayout";
 import UserLayout from "./components/UserLayout";
-import Home from "./pages/Home";
+import WelcomePage from "./pages/WelcomePage"; // Home + car search for unregistered users
 import Login from "./pages/Login";
 import Welcome from "./pages/Welcome";
 import SimplePage from "./pages/SimplePage";
@@ -30,7 +30,7 @@ export default function App() {
   return (
     <Routes>
       <Route element={<PublicLayout />}>
-        <Route path="/" element={<Home />} />
+        <Route path="/" element={<WelcomePage />} />
         <Route path="/login" element={<Login />} />
         <Route path="/description" element={<Description />} />
         <Route path="/rules" element={<Rules />} />
@@ -60,10 +60,7 @@ export default function App() {
           <Route path="/orders" element={<OrderManagementPage />} />
           <Route path="/orders/:id/payment" element={<PaymentPage />} />
           <Route path="/orders/:id/invoice" element={<InvoicePage />} />
-        </Route>
-
-        {/* admin only */}
-        <Route element={<RequireRole roles={["admin"]} />}>
+          {/* View user: employee + admin. Create / Edit / Remove user: admin only (buttons + backend) */}
           <Route path="/users" element={<UserListPage />} />
           <Route path="/users/:id" element={<UserDetailsPage />} />
         </Route>

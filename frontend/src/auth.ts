@@ -52,6 +52,7 @@ export function menuFor(role: Role): MenuItem[] {
     { label: "Listings", to: "/listings" },
     { label: "Maintenance", to: "/maintenance" },
     { label: "Orders", to: "/orders" },
+    { label: "Users", to: "/users" }, // View user: employees too (create/edit/remove: admin)
   ];
-  return role === "admin" ? [...staff, { label: "Users", to: "/users" }] : staff;
+  return staff;
 }
