@@ -1,12 +1,14 @@
 
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, Link, useSearchParams } from "react-router-dom";
 import { ordersApi } from "../data/ordersApi";
 import type { Listing } from "../data/ordersApi";
 
 export default function OrdersForm() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const carId = searchParams.get("carId");
 
   const [listings, setListings] = useState<Listing[]>([]);
   const [listingId, setListingId] = useState("");
@@ -22,10 +24,27 @@ export default function OrdersForm() {
   useEffect(() => {
     ordersApi
       .getListings()
-      .then(setListings)
+      .then((items) => {
+        const availableListings = carId
+          ? items.filter(
+              (listing) => String(listing.car.id) === carId
+            )
+          : items;
+
+        setListings(availableListings);
+        setListingId("");
+
+        if (carId) {
+          if (availableListings.length > 0) {
+            setListingId(String(availableListings[0].id));
+          } else {
+            setError("This vehicle has no available rental listing.");
+          }
+        }
+      })
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
-  }, []);
+  }, [carId]);
 
   const selectedListing = listings.find(
     (listing) => listing.id === Number(listingId)
@@ -47,7 +66,7 @@ export default function OrdersForm() {
     e.preventDefault();
     setError("");
 
-    if (!listingId || !startDate || !endDate) {
+    if (!selectedListing || !startDate || !endDate) {
       setError("Please complete all required fields.");
       return;
     }
@@ -85,7 +104,7 @@ export default function OrdersForm() {
     <>
       <div className="page-header">
         <h1>Create order</h1>
-        <Link to="/my-rentals" className="btn">
+        <Link to={carId ? "/cars" : "/my-rentals"} className="btn">
           Back
         </Link>
       </div>
@@ -196,7 +215,7 @@ export default function OrdersForm() {
         <button
           type="submit"
           className="btn primary"
-          disabled={saving || loading}
+          disabled={saving || loading || !selectedListing}
         >
           {saving ? "Creating order..." : "Create order"}
         </button>

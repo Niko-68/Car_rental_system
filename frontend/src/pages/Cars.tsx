@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { API_URL, getRole, getToken, isStaff } from "../auth";
+import { Link } from "react-router-dom";
 
 type CarStatus = "available" | "rented" | "maintenance";
 
@@ -359,7 +360,7 @@ export default function Cars() {
           <h1>{staff ? "Car Management" : "Find Nearest Available Cars"}</h1>
           <p>
             {staff
-              ? "Register, update, remove, inspect fleet vehicles, and search nearby cars."
+              ? "Register, update, remove and inspect fleet vehicles."
               : "Locate the closest available rental vehicles using GPS or an address."}
           </p>
         </div>
@@ -370,7 +371,8 @@ export default function Cars() {
         )}
       </div>
 
-      {/* ---------- Nearest Vehicle Search (Customer + Staff) ---------- */}
+      {/* ---------- Nearest Vehicle Search (Customer Only) ---------- */}
+      {role === "customer" && (
       <section className="card" style={{ maxWidth: "100%", marginBottom: "28px" }}>
         <h2>Find Nearest Available Vehicles</h2>
         <form onSubmit={handleSearchNearest}>
@@ -461,6 +463,7 @@ export default function Cars() {
           </table>
         )}
       </section>
+      )}
 
       {/* ---------- Fleet Management Table (Staff Only) ---------- */}
       {staff && (
@@ -709,7 +712,15 @@ export default function Cars() {
               )}
             </dl>
             <div className="form-actions">
-              <button className="btn primary" onClick={() => setViewingCar(null)}>
+              {role === "customer" && viewingCar.status === "available" && (
+                <Link
+                  to={`/my-rentals/new?carId=${viewingCar.id}`}
+                  className="btn primary"
+                >
+                  Order
+                </Link>
+              )}
+              <button className="btn" onClick={() => setViewingCar(null)}>
                 Close
               </button>
             </div>
