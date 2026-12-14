@@ -1,24 +1,13 @@
-import { Link, Outlet } from "react-router-dom";
-import Dropdown from "./Dropdown";
+import { Outlet } from "react-router-dom";
+import SiteShell from "./SiteShell";
 
-export default function PublicLayout() {
+// Public pages (visitors). "bleed": the page draws its own full-width sections (home page).
+export default function PublicLayout({ bleed = false }: { bleed?: boolean }) {
   return (
-    <>
-      <header className="header">
-        <Link to="/" className="logo">Car Rental</Link>
-        <Dropdown
-          label="Menu"
-          items={[
-            { label: "Login", to: "/login" },
-            { label: "Register", to: "/register" },
-            { label: "Description", to: "/description" },
-            { label: "Rules", to: "/rules" },
-          ]}
-        />
-      </header>
-      <main className="main">
+    <SiteShell>
+      <main className={bleed ? "main main--full site-main" : "main main--public site-main"}>
         <Outlet />
       </main>
-    </>
+    </SiteShell>
   );
 }
