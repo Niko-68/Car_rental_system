@@ -42,7 +42,8 @@ def list_maintenances(car_id: int | None = None, db: Session = Depends(get_db),
 def create_maintenance(data: MaintenanceCreate, db: Session = Depends(get_db),
                        _: User = Depends(require_employee)):
     """Record a maintenance. If it takes place today or earlier, the car is set to
-    'maintenance' (so it is excluded from listings) until PATCH /cars/{id}/status -> available."""
+    'maintenance' (so it is excluded from listings) until PATCH /maintenances/{id}/done.
+    A future maintenance stays 'planned'; the daily job puts the car in maintenance on the day."""
     car = db.get(Car, data.car_id)
     if not car:
         raise HTTPException(404, "Car not found")
@@ -66,6 +67,46 @@ def delete_maintenance(mid: int, db: Session = Depends(get_db), _: User = Depend
         raise HTTPException(404, "Maintenance not found")
     db.delete(m)
     db.commit()
+
+
+@router.post("/maintenances/send-reminder")
+def send_reminder_to_me(db: Session = Depends(get_db), user: User = Depends(require_employee)):
+    """Sends the table of maintenances planned in the next 7 days to the connected employee only
+    (button on the Maintenance page). Sent even if the daily e-mail already went out today."""
+    from services.maintenance_reminder import _reminder_days, send_maintenance_reminders, upcoming_maintenances
+
+    days = _reminder_days()
+    rows = upcoming_maintenances(db, dt.date.today(), days)
+    if not rows:
+        return {"sent": 0, "count": 0, "email": user.email,
+                "detail": f"No maintenance planned in the next {days} days: nothing to send."}
+    if send_maintenance_reminders(db, only_email=user.email, force=True) == 0:
+        raise HTTPException(502, "The e-mail could not be sent. Check the SMTP settings in the .env file.")
+    return {"sent": 1, "count": len(rows), "email": user.email,
+            "detail": f"E-mail sent to {user.email} ({len(rows)} maintenance{'s' if len(rows) > 1 else ''})."}
+
+
+@router.patch("/maintenances/{mid}/done", response_model=MaintenanceOut)
+def mark_done(mid: int, db: Session = Depends(get_db), _: User = Depends(require_employee)):
+    """in_progress -> done. The car becomes 'available' again (unless another maintenance is still open)."""
+    m = db.get(Maintenance, mid)
+    if not m:
+        raise HTTPException(404, "Maintenance not found")
+    today = dt.date.today()
+    if m.status == "done":
+        raise HTTPException(409, "Maintenance already done")
+    if m.maintenance_date > today:
+        raise HTTPException(409, "This maintenance has not started yet")
+    m.status = "done"
+    db.flush()
+    still_open = db.query(Maintenance).filter(
+        Maintenance.car_id == m.car_id, Maintenance.id != m.id,
+        Maintenance.status != "done", Maintenance.maintenance_date <= today).first()
+    car = db.get(Car, m.car_id)
+    if car and car.status == "maintenance" and not still_open:
+        car.status = "available"
+    db.commit()
+    return _q(db).filter(Maintenance.id == mid).one()
 
 
 @router.get("/maintenances/due", response_model=list[MaintenanceOut])

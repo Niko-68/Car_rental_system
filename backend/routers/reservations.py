@@ -10,7 +10,8 @@ from schemas import (
     CancelIn, PayIn, ReservationCreate, ReservationOut, ReservationUpdate, ReturnIn,
 )
 from security import get_current_user, require_customer, require_employee
-from services.invoice import build_invoice_pdf, upsert_invoice
+from services.invoice import build_invoice_pdf, upsert_invoice, compute_amounts
+from services.payment_gateway import PaymentGateway, PaymentGatewayError
 
 router = APIRouter(prefix="/reservations", tags=["Reservations"])
 
@@ -130,20 +131,100 @@ def cancel(rid: int, data: CancelIn, db: Session = Depends(get_db), user: User =
 
 
 # ---------- Payment & invoice ----------
-@router.post("/{rid}/pay", response_model=ReservationOut)
-def pay(rid: int, data: PayIn, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    """Simulated payment: replace with Stripe/PayPal. Generates the invoice."""
+
+@router.get("/{rid}/payment-preview")
+def payment_preview(
+    rid: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_employee)
+):
     r = _get(db, rid, user)
+
     if r.status != "confirmed":
-        raise HTTPException(409, "Reservation must be confirmed by an employee before payment")
+        raise HTTPException(
+            409, "Reservation must be confirmed"
+        )
+
     if _is_paid(r):
         raise HTTPException(409, "Already paid")
-    inv = upsert_invoice(db, r)
-    now = dt.datetime.utcnow()
-    db.add(Payment(reservation_id=r.id, status="paid", amount=inv.total_amount, method=data.method,
-                   date=now.date(), currency="EUR", provider=data.provider, processed_at=now))
+
+    if r.invoice is not None:
+        total = r.invoice.total_amount
+    else:
+        _, _, total = compute_amounts(r, Decimal("0"))
+
+    return {
+        "reservation_id": r.id,
+        "amount": str(total),
+        "currency": "EUR"
+    }
+
+
+
+@router.post("/{rid}/pay", response_model=ReservationOut)
+def pay(
+    rid: int,
+    data: PayIn,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_employee)
+):
+    r = _get(db, rid, user)
+
+    if r.status != "confirmed":
+        raise HTTPException(
+            409, "Reservation must be confirmed before payment"
+        )
+
+    if _is_paid(r):
+        raise HTTPException(409, "Already paid")
+
+    if r.invoice is not None:
+        amount = Decimal(str(r.invoice.total_amount))
+    else:
+        _, _, amount = compute_amounts(r, Decimal("0"))
+
+    gateway = PaymentGateway()
+
+    try:
+        result = gateway.process_payment(
+            reservation_id=r.id,
+            amount=amount,
+            method=data.method,
+            scenario=data.scenario
+        )
+
+    except PaymentGatewayError as error:
+        raise HTTPException(503, str(error)) from error
+
+    now = dt.datetime.now(dt.timezone.utc).replace(tzinfo=None)
+
+    payment = Payment(
+        reservation_id=r.id,
+        status=result["status"],
+        amount=amount,
+        method=data.method,
+        date=now.date(),
+        currency="EUR",
+        provider="demo-payment-service",
+        processed_at=now,
+        failure_reason=result.get("failure_reason")
+    )
+
+    db.add(payment)
+
+    if not result["success"]:
+        db.commit()
+
+        raise HTTPException(
+            402,
+            result.get("failure_reason", "Payment declined")
+        )
+
+    upsert_invoice(db, r)
     db.commit()
+
     return _get(db, r.id, user)
+
 
 
 @router.get("/{rid}/invoice")

@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 from database import get_db
 from models import Car, Listing, Reservation, User
 from schemas import CarCreate, CarOut, CarStatusIn, CarUpdate, NearestCarOut
-from security import get_current_user, require_employee
+from security import require_customer, require_employee
 from services.geo import haversine_km
 
 router = APIRouter(prefix="/cars", tags=["Cars"])
@@ -29,7 +29,7 @@ def nearest_available(
     brand: str | None = None,
     limit: int = Query(5, ge=1, le=50),
     db: Session = Depends(get_db),
-    _: User = Depends(get_current_user),
+    _: User = Depends(require_customer),
 ):
     """Closest available cars to the customer (Haversine formula)."""
     q = db.query(Car).filter(Car.status == "available",

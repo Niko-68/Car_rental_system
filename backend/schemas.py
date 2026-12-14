@@ -122,16 +122,18 @@ class NearestCarOut(CarOut):
 
 
 # ---------- Listings ----------
+# status: draft | published | unpublished (+ "archived": removed listing that keeps its order history)
 class ListingCreate(BaseModel):
     car_id: int
-    price: Decimal = Field(gt=0)
-    description: str | None = None
+    price: Decimal = Field(gt=0, le=10000, decimal_places=2)
+    description: str | None = Field(default=None, max_length=2000)
     status: str = Field(default="draft", pattern="^(draft|published|unpublished)$")
 
 
 class ListingUpdate(BaseModel):
-    price: Decimal | None = Field(default=None, gt=0)
-    description: str | None = None
+    price: Decimal | None = Field(default=None, gt=0, le=10000, decimal_places=2)
+    description: str | None = Field(default=None, max_length=2000)
+    status: str | None = Field(default=None, pattern="^(draft|published|unpublished)$")
 
 
 class ListingOut(ORM):
@@ -181,6 +183,8 @@ class ReturnIn(BaseModel):
 class PayIn(BaseModel):
     method: str = "card"
     provider: str | None = "simulated"
+    # demo payment: "approved" or "declined" (sent by the PaymentPage, used by pay())
+    scenario: str = Field(default="approved", pattern="^(approved|declined)$")
 
 
 class PaymentOut(ORM):
@@ -250,6 +254,8 @@ class MaintenanceOut(ORM):
     maintenance_date: dt.date
     next_maintenance: dt.date | None
     maintenance_type: str
+    status: str
+    phase: str  # planned | in_progress | done
     car: CarOut
 
 

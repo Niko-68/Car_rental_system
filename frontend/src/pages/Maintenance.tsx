@@ -1,74 +1,123 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import MaintenanceForm from "../components/MaintenanceForm";
-import type { MaintenanceFormValues, MaintenanceRecord } from "../components/MaintenanceForm";
+import type { CarOption, MaintenanceFormValues } from "../components/MaintenanceForm";
+import { api } from "../api";
 
-const cars = [
-  "Renault Clio (AB-123-CD)",
-  "Peugeot 208 (EF-456-GH)",
-  "Citroën C3 (IJ-789-KL)",
-  "Toyota Yaris (MN-012-OP)",
-  "Volkswagen Golf (QR-345-ST)",
-];
+// Same shape as MaintenanceOut in the backend (schemas.py)
+type MaintenanceRow = {
+  id: number;
+  car_id: number;
+  maintenance_date: string;
+  maintenance_type: string;
+  phase: "planned" | "in_progress" | "done"; // planned = future, in_progress = from the day, done = button
+  car: CarOption;
+};
 
-const initialMaintenances: MaintenanceRecord[] = [
-  { id: 1, carLabel: cars[0], type: "Oil change", date: "2026-09-12", cost: 89.9, status: "Done", notes: "" },
-  { id: 2, carLabel: cars[1], type: "Brakes", date: "2026-10-28", cost: 240, status: "In progress", notes: "Front pads + discs" },
-  { id: 3, carLabel: cars[2], type: "Tyres", date: "2026-08-03", cost: 320, status: "Done", notes: "" },
-  { id: 4, carLabel: cars[3], type: "Technical inspection", date: "2026-11-01", cost: 75, status: "Planned", notes: "" },
-  { id: 5, carLabel: cars[4], type: "Timing belt", date: "2026-07-19", cost: 550, status: "Done", notes: "" },
-];
+const PHASE_LABEL = { planned: "Planned", in_progress: "In progress", done: "Done" } as const;
+const PHASE_CLASS = { planned: "badge", in_progress: "badge progress", done: "badge ok" } as const;
 
-const badgeClass = (status: string) =>
-  status === "Done" ? "badge ok" : "badge warn";
+const typeLabel = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 export default function Maintenance() {
-  const [maintenances, setMaintenances] = useState<MaintenanceRecord[]>(initialMaintenances);
+  const [rows, setRows] = useState<MaintenanceRow[]>([]);
+  const [cars, setCars] = useState<CarOption[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [pageError, setPageError] = useState("");
   const [formOpen, setFormOpen] = useState(false);
-  const [editing, setEditing] = useState<MaintenanceRecord | null>(null);
+  const [formError, setFormError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [info, setInfo] = useState("");
 
-  const openAdd = () => {
-    setEditing(null);
-    setFormOpen(true);
-  };
+  const load = useCallback(async () => {
+    try {
+      setPageError("");
+      const [m, c] = await Promise.all([
+        api<MaintenanceRow[]>("/maintenances"),
+        api<CarOption[]>("/cars"),
+      ]);
+      setRows(m);
+      setCars(c);
+    } catch (e) {
+      setPageError(e instanceof Error ? e.message : "Loading failed.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
-  const openEdit = (m: MaintenanceRecord) => {
-    setEditing(m);
-    setFormOpen(true);
-  };
+  useEffect(() => {
+    load();
+  }, [load]);
 
   const closeForm = () => {
     setFormOpen(false);
-    setEditing(null);
+    setFormError("");
   };
 
-  const handleSubmit = (values: MaintenanceFormValues) => {
-    if (editing) {
-      // TODO : PUT http://localhost:8000/maintenances/{id}
-      setMaintenances((list) =>
-        list.map((m) => (m.id === editing.id ? { ...m, ...values } : m))
-      );
-    } else {
-      // TODO : POST http://localhost:8000/maintenances
-      setMaintenances((list) => {
-        const nextId = list.length ? Math.max(...list.map((m) => m.id)) + 1 : 1;
-        return [...list, { id: nextId, ...values }];
+  const handleSubmit = async (values: MaintenanceFormValues) => {
+    setSaving(true);
+    setFormError("");
+    try {
+      await api("/maintenances", {
+        method: "POST",
+        body: JSON.stringify(values),
       });
+      closeForm();
+      await load(); // the list now comes from the database
+    } catch (e) {
+      setFormError(e instanceof Error ? e.message : "Could not save the maintenance.");
+    } finally {
+      setSaving(false);
     }
-    closeForm();
   };
 
-  const handleDelete = (m: MaintenanceRecord) => {
-    if (!window.confirm(`Delete maintenance "${m.type}" for ${m.carLabel}?`)) return;
-    // TODO : DELETE http://localhost:8000/maintenances/{id}
-    setMaintenances((list) => list.filter((x) => x.id !== m.id));
+  const handleSendReminder = async () => {
+    setSending(true);
+    setInfo("");
+    setPageError("");
+    try {
+      const res = await api<{ detail: string }>("/maintenances/send-reminder", { method: "POST" });
+      setInfo(res.detail);
+    } catch (e) {
+      setPageError(e instanceof Error ? e.message : "Could not send the e-mail.");
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const handleDone = async (m: MaintenanceRow) => {
+    try {
+      await api(`/maintenances/${m.id}/done`, { method: "PATCH" });
+      await load();
+    } catch (e) {
+      setPageError(e instanceof Error ? e.message : "Could not update the maintenance.");
+    }
+  };
+
+  const handleDelete = async (m: MaintenanceRow) => {
+    if (!window.confirm(`Delete this ${m.maintenance_type} maintenance for ${m.car.brand} ${m.car.model}?`)) return;
+    try {
+      await api(`/maintenances/${m.id}`, { method: "DELETE" });
+      await load();
+    } catch (e) {
+      setPageError(e instanceof Error ? e.message : "Could not delete.");
+    }
   };
 
   return (
     <>
       <div className="page-header">
         <h1>Maintenance</h1>
-        <button className="btn primary" onClick={openAdd}>+ Add maintenance</button>
+        <div className="row-actions">
+          <button className="btn" onClick={handleSendReminder} disabled={sending}>
+            {sending ? "Sending…" : "✉ Send reminder to me"}
+          </button>
+          <button className="btn primary" onClick={() => setFormOpen(true)}>+ Add maintenance</button>
+        </div>
       </div>
+
+      {info && <p className="success">{info}</p>}
+      {pageError && <p className="form-error">{pageError}</p>}
 
       <table className="table">
         <thead>
@@ -77,30 +126,30 @@ export default function Maintenance() {
             <th>Car</th>
             <th>Type</th>
             <th>Date</th>
-            <th>Cost</th>
             <th>Status</th>
             <th>Actions</th>
           </tr>
         </thead>
         <tbody>
-          {maintenances.length === 0 && (
+          {!loading && rows.length === 0 && (
             <tr>
-              <td colSpan={7} className="empty">No maintenance yet.</td>
+              <td colSpan={6} className="empty">No maintenance yet.</td>
             </tr>
           )}
-          {maintenances.map((m) => (
+          {rows.map((m) => (
             <tr key={m.id}>
               <td>{m.id}</td>
-              <td>{m.carLabel}</td>
-              <td>{m.type}</td>
-              <td>{m.date}</td>
-              <td>{m.cost.toFixed(2)} €</td>
+              <td>{m.car.brand} {m.car.model} ({m.car.plate})</td>
+              <td>{typeLabel(m.maintenance_type)}</td>
+              <td className="nowrap">{m.maintenance_date}</td>
               <td>
-                <span className={badgeClass(m.status)}>{m.status}</span>
+                <span className={PHASE_CLASS[m.phase]}>{PHASE_LABEL[m.phase]}</span>
               </td>
               <td>
                 <div className="row-actions">
-                  <button className="btn small" onClick={() => openEdit(m)}>Edit</button>
+                  {m.phase === "in_progress" && (
+                    <button className="btn small primary" onClick={() => handleDone(m)}>Mark as done</button>
+                  )}
                   <button className="btn small danger" onClick={() => handleDelete(m)}>Delete</button>
                 </div>
               </td>
@@ -111,21 +160,9 @@ export default function Maintenance() {
 
       {formOpen && (
         <MaintenanceForm
-          // key => le formulaire est réinitialisé à chaque ouverture / changement de ligne
-          key={editing?.id ?? "new"}
           cars={cars}
-          initialValues={
-            editing
-              ? {
-                  carLabel: editing.carLabel,
-                  type: editing.type,
-                  date: editing.date,
-                  cost: editing.cost,
-                  status: editing.status,
-                  notes: editing.notes,
-                }
-              : undefined
-          }
+          error={formError}
+          saving={saving}
           onSubmit={handleSubmit}
           onCancel={closeForm}
         />

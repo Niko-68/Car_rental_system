@@ -1,38 +1,68 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useLocation } from "react-router-dom";
 import UserForm from "../components/UserForm";
-import { getUsers, saveUsers } from "../data/users";
-import type { User, UserFormValues } from "../data/users";
+import { getRole, getUser } from "../auth";
+import { ROLE_LABEL, usersApi } from "../data/usersApi";
+import type { Role, UserDetails, UserFormValues, UserRow } from "../data/usersApi";
+
+// UserListPage («boundary» of View user, Create user and Edit user)
+const message = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
 
 export default function UserListPage() {
-  // TODO : GET http://localhost:8000/users
-  const [users, setUsers] = useState<User[]>(getUsers);
+  const isAdmin = getRole() === "admin"; // employees can only view users
+  const myId = getUser()?.id;
+  const location = useLocation();
+
+  const [users, setUsers] = useState<UserRow[]>([]);
   const [search, setSearch] = useState("");
+  const [role, setRole] = useState<Role | "">("");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  // message sent by the details page after removing a user
+  const [info, setInfo] = useState<string>((location.state as { message?: string } | null)?.message ?? "");
+  const [reloadKey, setReloadKey] = useState(0);
+
   const [formOpen, setFormOpen] = useState(false);
-  const [editing, setEditing] = useState<User | null>(null); // null => creating a new user
+  const [editing, setEditing] = useState<UserDetails | null>(null); // null => creating a new user
+  const [formError, setFormError] = useState("");
+  const [saving, setSaving] = useState(false);
 
-  // Keep only the users whose name or email contains the text of the search box
-  const text = search.trim().toLowerCase();
-  const filteredUsers = users.filter(
-    (u) =>
-      `${u.name} ${u.lastName}`.toLowerCase().includes(text) ||
-      u.email.toLowerCase().includes(text)
-  );
-
-  // Change the list on the screen and in the shared data at the same time
-  const updateUsers = (list: User[]) => {
-    setUsers(list);
-    saveUsers(list);
-  };
+  // Search matching users in the backend (300 ms after the last key pressed)
+  useEffect(() => {
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      usersApi
+        .search(search, role)
+        .then((list) => {
+          if (cancelled) return;
+          setUsers(list);
+          setError("");
+        })
+        .catch((e) => !cancelled && setError(message(e, "Could not load the users.")))
+        .finally(() => !cancelled && setLoading(false));
+    }, 300);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [search, role, reloadKey]);
 
   const openCreate = () => {
     setEditing(null);
+    setFormError("");
     setFormOpen(true);
   };
 
-  const openEdit = (u: User) => {
-    setEditing(u);
-    setFormOpen(true);
+  // The form needs the full data of the user (date of birth, address)
+  const openEdit = async (id: number) => {
+    setError("");
+    try {
+      setEditing(await usersApi.get(id));
+      setFormError("");
+      setFormOpen(true);
+    } catch (e) {
+      setError(message(e, "Could not load the user."));
+    }
   };
 
   const closeForm = () => {
@@ -40,32 +70,46 @@ export default function UserListPage() {
     setEditing(null);
   };
 
-  const handleSubmit = (values: UserFormValues) => {
-    if (editing) {
-      // TODO : PUT http://localhost:8000/users/{id}
-      updateUsers(users.map((u) => (u.id === editing.id ? { ...u, ...values } : u)));
-    } else {
-      // TODO : POST http://localhost:8000/users
-      const nextId = users.length ? Math.max(...users.map((u) => u.id)) + 1 : 1;
-      updateUsers([...users, { id: nextId, ...values }]);
+  const handleSubmit = async (values: UserFormValues) => {
+    setSaving(true);
+    setFormError("");
+    try {
+      const saved = editing ? await usersApi.update(editing.id, values) : await usersApi.create(values);
+      setInfo(`User ${saved.name} ${saved.last_name} ${editing ? "updated" : "created"}.`);
+      closeForm();
+      setReloadKey((k) => k + 1); // reload the list from the database
+    } catch (e) {
+      setFormError(message(e, "Could not save the user."));
+    } finally {
+      setSaving(false);
     }
-    closeForm();
   };
 
   return (
     <>
       <div className="page-header">
         <h1>Users</h1>
-        <button className="btn primary" onClick={openCreate}>+ Create user</button>
+        {isAdmin && <button className="btn primary" onClick={openCreate}>+ Create user</button>}
       </div>
 
-      <input
-        className="search"
-        type="search"
-        placeholder="Search by name or email"
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-      />
+      <div className="filters">
+        <input
+          className="search"
+          type="search"
+          placeholder="Search by name or email"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+        <select className="select" value={role} onChange={(e) => setRole(e.target.value as Role | "")}>
+          <option value="">All roles</option>
+          <option value="customer">Customers</option>
+          <option value="employee">Employees</option>
+          <option value="admin">Admins</option>
+        </select>
+      </div>
+
+      {info && <p className="success">{info}</p>}
+      {error && <p className="form-error">{error}</p>}
 
       <table className="table">
         <thead>
@@ -73,28 +117,31 @@ export default function UserListPage() {
             <th>#</th>
             <th>Name</th>
             <th>Email</th>
-            <th>Phone</th>
             <th>Role</th>
             <th>Actions</th>
           </tr>
         </thead>
         <tbody>
-          {filteredUsers.length === 0 && (
+          {loading && (
             <tr>
-              <td colSpan={6} className="empty">No users found.</td>
+              <td colSpan={5} className="empty">Loading users…</td>
             </tr>
           )}
-          {filteredUsers.map((u) => (
+          {!loading && users.length === 0 && (
+            <tr>
+              <td colSpan={5} className="empty">No users found.</td>
+            </tr>
+          )}
+          {!loading && users.map((u) => (
             <tr key={u.id}>
               <td>{u.id}</td>
-              <td>{u.name} {u.lastName}</td>
+              <td>{u.name} {u.last_name}</td>
               <td>{u.email}</td>
-              <td>{u.phone}</td>
-              <td>{u.role}</td>
+              <td><span className={u.role === "customer" ? "badge" : "badge ok"}>{ROLE_LABEL[u.role]}</span></td>
               <td>
                 <div className="row-actions">
                   <Link to={`/users/${u.id}`} className="btn small">View</Link>
-                  <button className="btn small" onClick={() => openEdit(u)}>Edit</button>
+                  {isAdmin && <button className="btn small" onClick={() => openEdit(u.id)}>Edit</button>}
                 </div>
               </td>
             </tr>
@@ -104,20 +151,11 @@ export default function UserListPage() {
 
       {formOpen && (
         <UserForm
-          // key => the form starts again from zero every time it is opened for another user
-          key={editing?.id ?? "new"}
-          initialValues={
-            editing
-              ? {
-                  name: editing.name,
-                  lastName: editing.lastName,
-                  email: editing.email,
-                  phone: editing.phone,
-                  role: editing.role,
-                }
-              : undefined
-          }
-          takenEmails={users.filter((u) => u.id !== editing?.id).map((u) => u.email)}
+          key={editing?.id ?? "new"} // the form starts from zero every time it is opened for another user
+          user={editing ?? undefined}
+          isSelf={editing?.id === myId}
+          error={formError}
+          saving={saving}
           onSubmit={handleSubmit}
           onCancel={closeForm}
         />

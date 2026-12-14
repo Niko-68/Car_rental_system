@@ -7,7 +7,7 @@ import os
 from dotenv import load_dotenv
 
 from database import SessionLocal
-from services.maintenance_reminder import send_maintenance_reminders
+from services.maintenance_reminder import activate_due_maintenances, send_maintenance_reminders
 
 load_dotenv()
 log = logging.getLogger("scheduler")
@@ -16,6 +16,7 @@ log = logging.getLogger("scheduler")
 def _job() -> None:
     db = SessionLocal()
     try:
+        activate_due_maintenances(db)
         send_maintenance_reminders(db)
     finally:
         db.close()
