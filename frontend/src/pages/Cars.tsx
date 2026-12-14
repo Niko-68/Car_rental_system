@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { API_URL, getRole, getToken, isStaff } from "../auth";
+import { API_URL, getRole, getToken, isStaff, authenticatedFetch } from "../auth";
 import { Link } from "react-router-dom";
 
 type CarStatus = "available" | "rented" | "maintenance";
@@ -106,7 +106,7 @@ export default function Cars() {
       if (statusFilter) params.set("status", statusFilter);
       if (brandFilter.trim()) params.set("brand", brandFilter.trim());
       const query = params.toString() ? `?${params.toString()}` : "";
-      const res = await fetch(`${API_URL}/cars${query}`, { headers: authHeaders() });
+      const res = await authenticatedFetch(`${API_URL}/cars${query}`, { headers: authHeaders() });
       if (!res.ok) throw new Error(await readError(res, "Failed to load vehicles"));
       setCars(await res.json());
     } catch (err) {
@@ -185,7 +185,7 @@ export default function Cars() {
     try {
       const url = editingCar ? `${API_URL}/cars/${editingCar.id}` : `${API_URL}/cars`;
       const method = editingCar ? "PUT" : "POST";
-      const res = await fetch(url, {
+      const res = await authenticatedFetch(url, {
         method,
         headers: authHeaders(),
         body: JSON.stringify(payload),
@@ -209,7 +209,7 @@ export default function Cars() {
     setFleetError("");
     setFleetSuccess("");
     try {
-      const res = await fetch(`${API_URL}/cars/${car.id}/status`, {
+      const res = await authenticatedFetch(`${API_URL}/cars/${car.id}/status`, {
         method: "PATCH",
         headers: authHeaders(),
         body: JSON.stringify({ status: newStatus }),
@@ -229,7 +229,7 @@ export default function Cars() {
     setFleetError("");
     setFleetSuccess("");
     try {
-      const res = await fetch(`${API_URL}/cars/${deletingCar.id}`, {
+      const res = await authenticatedFetch(`${API_URL}/cars/${deletingCar.id}`, {
         method: "DELETE",
         headers: authHeaders(),
       });
@@ -252,7 +252,7 @@ export default function Cars() {
       return;
     }
     try {
-      const res = await fetch(`${API_URL}/cars/${carId}`, { headers: authHeaders() });
+      const res = await authenticatedFetch(`${API_URL}/cars/${carId}`, { headers: authHeaders() });
       if (!res.ok) throw new Error(await readError(res, "Car not found"));
       setViewingCar(await res.json());
     } catch (err) {
@@ -278,7 +278,7 @@ export default function Cars() {
       if (minSeats.trim()) params.set("min_seats", minSeats.trim());
       if (nearestBrand.trim()) params.set("brand", nearestBrand.trim());
 
-      const res = await fetch(`${API_URL}/cars/nearest?${params.toString()}`, {
+      const res = await authenticatedFetch(`${API_URL}/cars/nearest?${params.toString()}`, {
         headers: authHeaders(),
       });
       if (!res.ok) throw new Error(await readError(res, "Failed to find nearest vehicles"));

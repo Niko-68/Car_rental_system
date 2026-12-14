@@ -64,7 +64,7 @@ export default function PaymentPage() {
             <div className="page-header">
                 <h1>Payment #{id}</h1>
 
-                <Link to="/orders" className="btn">
+                <Link to={`/my-rentals/${id}`} className="btn">
                     Back
                 </Link>
             </div>

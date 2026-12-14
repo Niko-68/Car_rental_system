@@ -3,7 +3,7 @@ import { NavLink, useNavigate } from "react-router-dom";
 import Icon from "./Icon";
 import type { IconName } from "./Icon";
 import Logo from "./Logo";
-import { clearSession, getRole, getUser, isStaff, menuFor } from "../auth";
+import { logoutSession, getRole, getUser, isStaff, menuFor, ROLE_NAME } from "../auth";
 import { initials } from "../format";
 import { useSessionVersion } from "../useSession";
 
@@ -30,8 +30,8 @@ export default function SiteShell({ children }: { children: ReactNode }) {
   const name = typeof user?.name === "string" ? user.name : "";
   const lastName = typeof user?.last_name === "string" ? user.last_name : "";
 
-  const logout = () => {
-    clearSession();
+  const logout = async () => {
+    await logoutSession();
     navigate("/");
   };
 
@@ -50,7 +50,16 @@ export default function SiteShell({ children }: { children: ReactNode }) {
               <>
                 <span className="account-name">
                   <span className="avatar" aria-hidden="true">{initials(name, lastName)}</span>
-                  <span>{name}</span>
+                  <span style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    lineHeight: 1.3
+                  }}>
+                    <strong>{`${name} ${lastName}`.trim() || ROLE_NAME[role]}</strong>
+                    <small style={{ opacity: 0.75 }}>
+                      {ROLE_NAME[role]}
+                    </small>
+                  </span>
                 </span>
                 {isStaff(role) && (
                   <NavLink to="/welcome" className="btn btn--ghost hide-on-phone">Staff portal</NavLink>

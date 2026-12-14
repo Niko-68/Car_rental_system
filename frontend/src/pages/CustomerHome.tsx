@@ -68,6 +68,16 @@ export default function CustomerHome() {
         <h1 className="hero__title">Hello{name ? `, ${name}` : ""}.</h1>
         <p className="hero__lede">Where are we driving next? Search the cars that are free on your dates.</p>
         <SearchCard />
+
+        <div style={{ marginTop: 16 }}>
+          <Link
+            to="/cars"
+            className="btn btn--primary"
+          >
+            <Icon name="locate" />
+            Find Nearest Vehicle
+          </Link>
+        </div>
       </PhotoHero>
 
       <div className="container">

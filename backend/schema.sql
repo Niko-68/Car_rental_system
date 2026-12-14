@@ -20,6 +20,18 @@ CREATE TABLE users (
   UNIQUE KEY uq_users_email (email)
 ) ENGINE=InnoDB;
 
+-- Refresh sessions (opaque token hashes, never raw refresh tokens).
+CREATE TABLE refresh_sessions (
+  token_hash VARCHAR(64) NOT NULL,
+  user_id INT UNSIGNED NOT NULL,
+  expires_at DATETIME NOT NULL,
+  PRIMARY KEY (token_hash),
+  KEY ix_refresh_sessions_user_id (user_id),
+  KEY ix_refresh_sessions_expires_at (expires_at),
+  CONSTRAINT fk_refresh_sessions_user FOREIGN KEY (user_id)
+    REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
 -- User 1 --- 1 Address ("has")
 CREATE TABLE addresses (
   id          INT UNSIGNED NOT NULL AUTO_INCREMENT,

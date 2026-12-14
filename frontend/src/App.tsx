@@ -67,6 +67,7 @@ export default function App() {
           <Route path="/my-rentals/new" element={<OrdersForm />} />
           <Route path="/my-rentals/:id" element={<OrderDetailsPage />} />
           <Route path="/my-rentals/:id/edit" element={<OrderEditForm />} />
+          <Route path="/my-rentals/:id/payment" element={<PaymentPage />} />
         </Route>
 
         {/* employee + admin */}
@@ -76,7 +77,6 @@ export default function App() {
           <Route path="/listings/:id/edit" element={<ListingForm />} />
           <Route path="/maintenance" element={<Maintenance />} />
           <Route path="/orders" element={<OrderManagementPage />} />
-          <Route path="/orders/:id/payment" element={<PaymentPage />} />
           <Route path="/orders/:id/invoice" element={<InvoicePage />} />
           {/* View user: employee + admin. Create / Edit / Remove user: admin only (buttons + backend) */}
           <Route path="/users" element={<UserListPage />} />

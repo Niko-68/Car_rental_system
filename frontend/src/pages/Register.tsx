@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
+import { saveSession } from "../auth";
 
 
 
@@ -112,6 +113,7 @@ export default function Register({ onSuccess, loginPath = "/login" }: Props) {
     try {
       const res = await fetch(`${API_URL}/auth/register`, {
         method: "POST",
+        credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name: f.name.trim(),
@@ -134,12 +136,7 @@ export default function Register({ onSuccess, loginPath = "/login" }: Props) {
         return;
       }
       const data = await res.json();
-      try {
-        localStorage.setItem("token", data.access_token);
-        localStorage.setItem("user", JSON.stringify(data.user));
-      } catch {
-        /* storage unavailable: the user can still sign in manually */
-      }
+      saveSession(data.access_token, data.user);
       setCreatedName(data.user?.name ?? f.name.trim());
     } catch {
       setServerError("Cannot reach the server. Check that the backend is running.");
