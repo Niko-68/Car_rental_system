@@ -1,31 +1,23 @@
-import { Link, Outlet, useNavigate } from "react-router-dom";
-import Dropdown from "./Dropdown";
-import { clearSession, getRole, menuFor } from "../auth";
+import { Outlet } from "react-router-dom";
+import SiteShell from "./SiteShell";
+import StaffShell from "./StaffShell";
+import { getRole, isStaff } from "../auth";
 
-export default function UserLayout() {
-  const navigate = useNavigate();
+// Signed-in pages: staff get the sidebar frame, customers the same top header as the public site.
+export default function UserLayout({ bleed = false }: { bleed?: boolean }) {
   const role = getRole() ?? "customer"; // RequireRole guarantees a signed-in user
-
-  const handleLogout = () => {
-    clearSession();
-    navigate("/");
-  };
-
+  if (isStaff(role)) {
+    return (
+      <StaffShell>
+        <Outlet />
+      </StaffShell>
+    );
+  }
   return (
-    <>
-      <header className="header">
-        <Link to="/welcome" className="logo">Car Rental</Link>
-        <div className="header-actions">
-          <button className="btn" onClick={handleLogout}>Logout</button>
-          <Dropdown
-            label="Menu"
-            items={menuFor(role)}
-          />
-        </div>
-      </header>
-      <main className="main">
+    <SiteShell>
+      <main className={bleed ? "main main--full site-main" : "main main--public site-main"}>
         <Outlet />
       </main>
-    </>
+    </SiteShell>
   );
 }

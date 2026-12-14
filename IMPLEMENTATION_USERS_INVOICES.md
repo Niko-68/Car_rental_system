@@ -49,9 +49,7 @@ Files: `backend/routers/users.py`, `backend/routers/invoices.py`,
 
 ## Other changes
 
-- **Welcome page for unregistered users** (`/`, `pages/WelcomePage.tsx` + `WelcomePage.css`): the landing
-  of `Home.tsx` (unchanged) followed by a car search (brand, minimum seats, year from, maximum price per day)
-  on the public endpoint `GET /listings` (published listings, cars not under maintenance). "Book this car"
-  goes to the login page for visitors and to the order form for customers; staff see no button.
+- **Welcome page for unregistered users** (`/`, `pages/WelcomePage.tsx`): replaced in the second delivery by
+  the home page of the UI mock-up, with its car search (see `IMPLEMENTATION_LISTINGS_STYLE.md`).
 - **Payment fix** (`schemas.py`): `PayIn` now has the `scenario` field ("approved" or "declined") that
   `pay()` sends to the Payment Service. Before, every payment returned error 500.
