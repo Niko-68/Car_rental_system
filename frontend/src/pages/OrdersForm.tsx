@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { useNavigate, Link, useSearchParams } from "react-router-dom";
 import { ordersApi } from "../data/ordersApi";
+import { LITHUANIAN_CITIES } from "../data/cities";
 import type { Listing } from "../data/ordersApi";
 
 export default function OrdersForm() {
@@ -173,24 +174,32 @@ export default function OrdersForm() {
 
         <label>
           Pickup location
-          <input
-            className="search"
+          <select
+            className="select"
             style={{ width: "100%", marginTop: 8 }}
             value={pickupLocation}
             onChange={(e) => setPickupLocation(e.target.value)}
-            placeholder="Pickup location"
-          />
+ required>
+<option value="">Select a city</option>
+{LITHUANIAN_CITIES.map((city) => (
+<option key={city} value={city}>{city}</option>
+))}
+</select>
         </label>
 
         <label>
           Return location
-          <input
-            className="search"
+          <select
+            className="select"
             style={{ width: "100%", marginTop: 8 }}
             value={returnLocation}
             onChange={(e) => setReturnLocation(e.target.value)}
-            placeholder="Return location"
-          />
+ required>
+<option value="">Select a city</option>
+{LITHUANIAN_CITIES.map((city) => (
+<option key={city} value={city}>{city}</option>
+))}
+</select>
         </label>
 
         <label>

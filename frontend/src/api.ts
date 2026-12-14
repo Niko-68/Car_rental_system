@@ -1,25 +1,15 @@
-import { API_URL, clearSession, getToken } from "./auth";
+import { API_URL, authenticatedFetch } from "./auth";
 
-// fetch + JSON + Bearer token. Throws an Error with the backend message ("detail") on failure.
+// Shared API helper. Session renewal and a single retry are handled in auth.ts.
 export async function api<T = unknown>(path: string, options: RequestInit = {}): Promise<T> {
-  const token = getToken();
+  const headers = new Headers(options.headers);
+  if (!headers.has("Content-Type")) headers.set("Content-Type", "application/json");
   let res: Response;
   try {
-    res = await fetch(`${API_URL}${path}`, {
-      ...options,
-      headers: {
-        "Content-Type": "application/json",
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        ...options.headers,
-      },
-    });
-  } catch {
-    throw new Error("Cannot reach the server. Check that the backend is running.");
-  }
-  if (res.status === 401) {
-    clearSession(); // expired token -> back to the login page
-    window.location.assign("/login");
-    throw new Error("Session expired.");
+    res = await authenticatedFetch(`${API_URL}${path}`, { ...options, headers });
+  } catch (error) {
+    if (error instanceof TypeError) throw new Error("Cannot reach the server. Check that the backend is running.");
+    throw error;
   }
   if (!res.ok) {
     const body = await res.json().catch(() => null);

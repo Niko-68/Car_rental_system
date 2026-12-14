@@ -226,3 +226,13 @@ class Notification(Base):
     message: Mapped[str | None] = mapped_column(Text)
     date: Mapped[dt.datetime] = mapped_column(DateTime, default=_now)
     status: Mapped[str] = mapped_column(String(30), default="unread")  # unread|read
+
+
+class RefreshSession(Base):
+    __tablename__ = "refresh_sessions"
+
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    expires_at: Mapped[dt.datetime] = mapped_column(DateTime, index=True)

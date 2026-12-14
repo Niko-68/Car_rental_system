@@ -136,7 +136,7 @@ def cancel(rid: int, data: CancelIn, db: Session = Depends(get_db), user: User =
 def payment_preview(
     rid: int,
     db: Session = Depends(get_db),
-    user: User = Depends(require_employee)
+    user: User = Depends(require_customer)
 ):
     r = _get(db, rid, user)
 
@@ -166,7 +166,7 @@ def pay(
     rid: int,
     data: PayIn,
     db: Session = Depends(get_db),
-    user: User = Depends(require_employee)
+    user: User = Depends(require_customer)
 ):
     r = _get(db, rid, user)
 

@@ -1,5 +1,6 @@
 import datetime as dt
 from decimal import Decimal
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
@@ -147,12 +148,15 @@ class ListingOut(ORM):
 
 
 # ---------- Reservations ----------
+RentalCity = Literal["Vilnius", "Kaunas", "Klaip\u0117da", "\u0160iauliai", "Panev\u0117\u017eys", "Alytus", "Marijampol\u0117", "Ma\u017eeikiai", "Jonava", "Utena"]
+
+
 class ReservationCreate(BaseModel):
     listing_id: int
     start_date: dt.date
     end_date: dt.date
-    pickup_location: str | None = None
-    return_location: str | None = None
+    pickup_location: RentalCity
+    return_location: RentalCity
     pickup_time: dt.time | None = None
     return_time: dt.time | None = None
     deposit_price: Decimal = Decimal("0")
@@ -162,8 +166,8 @@ class ReservationCreate(BaseModel):
 class ReservationUpdate(BaseModel):
     start_date: dt.date | None = None
     end_date: dt.date | None = None
-    pickup_location: str | None = None
-    return_location: str | None = None
+    pickup_location: RentalCity | None = None
+    return_location: RentalCity | None = None
     pickup_time: dt.time | None = None
     return_time: dt.time | None = None
     notes: str | None = None

@@ -190,14 +190,7 @@ export default function OrderManagementPage() {
                         </button>
                       )}
 
-                      {order.status === "confirmed" && !paid && (
-                        <Link
-                          to={`/orders/${order.id}/payment`}
-                          className="btn small primary"
-                        >
-                          Pay
-                        </Link>
-                      )}
+                      
 
                       {paid && (
                         <Link

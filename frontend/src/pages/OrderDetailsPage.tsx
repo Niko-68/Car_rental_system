@@ -131,6 +131,20 @@ export default function OrderDetailsPage() {
                             </tr>
                         </tbody>
                     </table>
+
+                    {order.status === "confirmed" &&
+                        !order.payments.some(
+                            (payment) => payment.status === "paid"
+                        ) && (
+                        <div style={{ marginTop: 24 }}>
+                            <Link
+                                to={`/my-rentals/${order.id}/payment`}
+                                className="btn btn--primary"
+                            >
+                                Pay
+                            </Link>
+                        </div>
+                    )}
                     {order.status === "pending" && (
                         <div style={{ marginTop: 24 }}>
                             <Link

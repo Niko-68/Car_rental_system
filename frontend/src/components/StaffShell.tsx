@@ -4,7 +4,7 @@ import { NavLink, useNavigate } from "react-router-dom";
 import Icon from "./Icon";
 import type { IconName } from "./Icon";
 import Logo from "./Logo";
-import { clearSession, getRole, getUser, menuFor, ROLE_NAME } from "../auth";
+import { logoutSession, getRole, getUser, menuFor, ROLE_NAME } from "../auth";
 import { initials } from "../format";
 import { useSessionVersion } from "../useSession";
 
@@ -28,8 +28,8 @@ export default function StaffShell({ children }: { children: ReactNode }) {
   const lastName = typeof user?.last_name === "string" ? user.last_name : "";
   const close = () => setMenuOpen(false);
 
-  const logout = () => {
-    clearSession();
+  const logout = async () => {
+    await logoutSession();
     navigate("/");
   };
 

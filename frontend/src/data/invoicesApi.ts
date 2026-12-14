@@ -1,6 +1,6 @@
 // Generate PDF invoice: calls to the backend (routers/invoices.py = GenerateInvoiceController).
 import { api } from "../api";
-import { API_URL, getToken } from "../auth";
+import { API_URL, authenticatedFetch } from "../auth";
 
 // Which step of the use case the order is in
 export type InvoiceStage = "not_ready" | "pickup" | "return_data" | "preview" | "closed";
@@ -75,10 +75,7 @@ export const invoicesApi = {
 
   // The PDF needs the token, so it is downloaded with fetch and saved from a blob
   downloadPdf: async (id: number, fileName: string) => {
-    const token = getToken();
-    const res = await fetch(`${API_URL}/invoices/${id}/pdf`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    });
+    const res = await authenticatedFetch(`${API_URL}/invoices/${id}/pdf`);
     if (!res.ok) {
       const data = await res.json().catch(() => null);
       throw new Error(typeof data?.detail === "string" ? data.detail : `Request failed (${res.status}).`);
